@@ -1,6 +1,6 @@
 # IPSIE SL1 crypto agility tests
 
-Draft conformance tests for the crypto agility requirements proposed for the IPSIE SL1 OpenID Connect profile (see the issue at https://github.com/openid/ipsie-openid-sl1/issues). The tests are written so they can also exercise the Verifier Processing Rules in OSKAN (https://github.com/dickhardt/oskan).
+Draft conformance tests for the crypto agility requirements proposed for the IPSIE SL1 OpenID Connect profile in openid/ipsie-openid-sl1#16 (https://github.com/openid/ipsie-openid-sl1/issues/16). The tests are written so they can also exercise the Verifier Processing Rules in OSKAN (https://github.com/dickhardt/oskan).
 
 | Test | Requirement | What it checks | Owner |
 |---|---|---|---|
@@ -12,4 +12,4 @@ Draft conformance tests for the crypto agility requirements proposed for the IPS
 
 ## Contributing
 
-Pull requests are welcome from IPSIE working group participants who have signed the OpenID Foundation contribution agreement. Discussion happens on the IPSIE mailing list and in the SL1 issue.
+Pull requests are welcome from IPSIE working group participants who have signed the OpenID Foundation contribution agreement. Discussion happens on the IPSIE mailing list and in openid/ipsie-openid-sl1#16.
