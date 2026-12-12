@@ -80,6 +80,22 @@ class ReferenceRP:
     def set_accepted_algs(self, algs: Iterable[str]) -> None:
         self.accepted_algs = set(algs)
 
+    def alg_allowed(self, alg: str | None) -> bool:
+        return alg in self.accepted_algs
+
+    # Key parsing (requirement 1), overridable by test controls
+
+    def parse_keys(self, jwks: Any) -> dict[str, tuple[jwt.PyJWK, str | None]]:
+        keys: dict[str, tuple[jwt.PyJWK, str | None]] = {}
+        for jwk in (jwks or {}).get("keys", []):
+            try:
+                parsed = jwt.PyJWK(jwk)  # raises for key types it does not know
+            except Exception:
+                continue  # requirement 1: ignore the key, keep the set
+            if "kid" in jwk:
+                keys[jwk["kid"]] = (parsed, jwk.get("alg"))
+        return keys
+
     # Caching policy, overridable by test controls
 
     def lifetime(self, headers: dict[str, str]) -> float:
@@ -97,15 +113,7 @@ class ReferenceRP:
             self._jwks_uri = discovery["jwks_uri"]
             self._discovery_fetched_at = now
         _, headers, body = http_get(self._jwks_uri)
-        keys: dict[str, tuple[jwt.PyJWK, str | None]] = {}
-        for jwk in (body or {}).get("keys", []):
-            try:
-                parsed = jwt.PyJWK(jwk)  # raises for key types it does not know
-            except Exception:
-                continue  # requirement 1: ignore the key, keep the set
-            if "kid" in jwk:
-                keys[jwk["kid"]] = (parsed, jwk.get("alg"))
-        self._keys = keys
+        self._keys = self.parse_keys(body)
         self._fetched_at = now
         self._last_fetch = now
         self._fresh_until = now + self.lifetime(headers)
@@ -125,7 +133,7 @@ class ReferenceRP:
         except jwt.PyJWTError as error:
             return Result(False, f"malformed token: {error}")
         alg, kid = header.get("alg"), header.get("kid")
-        if alg not in self.accepted_algs:
+        if not self.alg_allowed(alg):
             return Result(False, f"alg {alg} is not in the RP's configuration")
         self._ensure_current()
         entry = self._keys.get(kid)
