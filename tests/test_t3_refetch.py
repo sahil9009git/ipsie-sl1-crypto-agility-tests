@@ -50,7 +50,32 @@ def test_reference_rp_reads_metadata_only_when_the_kid_is_still_missing(token_ty
     jwks_uri is found without a metadata request, so the RP reads the
     metadata only for a moved jwks_uri or a kid that does not exist."""
     result = check_t3_refetch(ReferenceRP, token_type=token_type)
-    assert any("caused 1 metadata fetch(es)" in s for s in result.steps), result.report()
+    assert result.counts["new_key_metadata_fetches"] == 0, result.report()
+    assert result.counts["moved_metadata_fetches"] == 1, result.report()
+    assert result.counts["burst_metadata_fetches"] == 1, result.report()
+
+
+class MetadataFirstRP(ReferenceRP):
+    """Retrieves the metadata before it re-fetches the JWK Set for any
+    unknown kid: the other order, which the check does not fail."""
+
+    def may_refetch_for_unknown_kid(self) -> bool:
+        allowed = super().may_refetch_for_unknown_kid()
+        if allowed:
+            self._fetch_metadata()  # the JWK Set re-fetch then uses its jwks_uri
+        return allowed
+
+    def rediscover(self) -> bool:
+        return False  # the metadata was already read before the re-fetch
+
+
+@token_types
+def test_new_key_metadata_count_sees_an_rp_that_reads_metadata_first(token_type):
+    """The zero above is measured, not assumed: an RP that reads the
+    metadata first costs one metadata request at the new-key step."""
+    result = check_t3_refetch(MetadataFirstRP, token_type=token_type)
+    assert result.passed, result.report()
+    assert result.counts["new_key_metadata_fetches"] == 1, result.report()
 
 
 @token_types

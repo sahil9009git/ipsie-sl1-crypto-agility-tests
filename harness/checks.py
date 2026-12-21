@@ -36,6 +36,8 @@ class CheckResult:
     test: str
     passed: bool = True
     steps: list[str] = field(default_factory=list)
+    # Counts a check measured, for tests to assert on; not in the report.
+    counts: dict[str, int] = field(default_factory=dict)
 
     def ok(self, text: str) -> None:
         self.steps.append(f"PASS  {text}")
@@ -273,8 +275,10 @@ def check_t3_refetch(make_rp: RPFactory = ReferenceRP, burst: int = 20,
         added = generate("ES256", "t3-added")
         op.add_key(added)
         fetches_before = len(op.jwks_fetches)
+        metadata_before = len(op.metadata_fetches)
         new_token = rp.validate(op.issue_token(client.client_id, token_type, kid=added.kid))
         refetched = len(op.jwks_fetches) - fetches_before
+        result.counts["new_key_metadata_fetches"] = len(op.metadata_fetches) - metadata_before
         if new_token.accepted and refetched >= 1:
             result.ok(f"RP fetched the JWK Set again for an unfamiliar kid and accepted the {t}")
         elif new_token.accepted:
@@ -290,6 +294,7 @@ def check_t3_refetch(make_rp: RPFactory = ReferenceRP, burst: int = 20,
         metadata_before = len(op.metadata_fetches)
         moved_token = rp.validate(op.issue_token(client.client_id, token_type, kid=moved.kid))
         read_metadata = len(op.metadata_fetches) - metadata_before
+        result.counts["moved_metadata_fetches"] = read_metadata
         read_new_uri = len(op.jwks_fetches_by_path.get(op.jwks_path, []))
         if moved_token.accepted and read_metadata >= 1 and read_new_uri >= 1:
             result.ok(f"after the OP moved its jwks_uri, RP retrieved the metadata again, fetched the "
@@ -317,6 +322,7 @@ def check_t3_refetch(make_rp: RPFactory = ReferenceRP, burst: int = 20,
             clock.advance(0.1)
         burst_fetches = len(op.jwks_fetches) - fetches_before
         burst_metadata = len(op.metadata_fetches) - metadata_before
+        result.counts["burst_metadata_fetches"] = burst_metadata
         if accepted:
             result.fail(f"RP accepted {accepted} {t}(s) naming kids that are not in the JWK Set")
         else:
