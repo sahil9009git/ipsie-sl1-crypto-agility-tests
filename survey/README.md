@@ -41,6 +41,23 @@ One more library was surveyed. Its result is withheld while a finding is reporte
 - **Re-fetch on an unknown `kid` (SL1 requirement 3):** four of six fetch once and accept the new key. google-auth fetches on every verification anyway. cryptojwt's `KeyJar` does not fetch for an unknown `kid`, so a new key is rejected for up to its 300 s cache lifetime after the OP starts using it.
 - **Rate limiting:** of the libraries that fetch for unknown `kid`s, PyJWT and jose (30 s cooldown) and aws-jwt-verify (10 s penalty box) fetched once for 20 forged tokens. jwks-rsa (whose `rateLimit` option is off by default) and google-auth (no cache) fetched 20 times. Each forged token costs the OP a JWK Set request.
 
+## Accept header and unknown keys (24 December 2026)
+
+Added for draft-campbell-accept-jwks-00, which proposes that a consumer send `Accept: application/jwks+json` to signal that it ignores keys it cannot use, so an OP can serve AKP keys only to those consumers. `accept_probe.py` runs each library with its default options and a fresh cache per step, records the `Accept` header it sends when it fetches the JWK Set, and checks whether it still verifies an RS256 token signed by key k1 when the set lists another key ahead of k1. This is test T1 of the main suite run against real libraries. Results: `results/accept-probe.json`.
+
+| Library | Version | `Accept` sent | AKP (ML-DSA-44) key first | Unregistered `kty` first | RSA key with unknown `alg` first | EC key on unregistered `crv` first |
+|---|---|---|---|---|---|---|
+| PyJWT `PyJWKClient` | 2.15.0 | none | Accepted | Accepted | Accepted | Accepted |
+| google-auth `id_token.verify_token` | 2.63.7 | `*/*` | Accepted | Accepted | Accepted | Accepted |
+| jose `createRemoteJWKSet` | 6.3.1 | `application/json, application/jwk-set+json` | Accepted | Accepted | Accepted | Accepted |
+| jwks-rsa | 4.1.0 | none | Accepted | Accepted | Accepted | Accepted |
+| aws-jwt-verify `JwtVerifier` | 5.2.1 | none | Accepted | Accepted | Accepted | Accepted |
+| cryptojwt `KeyJar` | 1.11.0 | `*/*` | Accepted | Accepted | Accepted | Accepted |
+
+- Only jose sends the RFC 7517 media type `application/jwk-set+json`. Three libraries send no `Accept` header and two send the `requests` default `*/*`.
+- With their default options, all six skip the unusable key and verify the token with k1. None of them is one of the brittle consumers the draft describes; those are outside this sample (wrapping frameworks, and Go, Java and .NET libraries, which were not run).
+- The AKP key uses the RFC 9964 shape with random public-key bytes. The libraries do not need to parse it to pass, only to skip it.
+
 ## Limits
 
 - Default options only. Frameworks that wrap these libraries may configure them differently. cryptojwt was tested at the `KeyJar` level, not through idpy-oidc.

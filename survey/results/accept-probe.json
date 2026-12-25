@@ -1,0 +1,368 @@
+[
+ {
+  "library": "PyJWT (PyJWKClient)",
+  "steps": {
+   "P1 only k1": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": "Python-urllib/3.13"
+     }
+    ]
+   },
+   "P2 AKP (ML-DSA-44) key first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": "Python-urllib/3.13"
+     }
+    ]
+   },
+   "P3 unregistered kty first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": "Python-urllib/3.13"
+     }
+    ]
+   },
+   "P4 RSA key with unknown alg first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": "Python-urllib/3.13"
+     }
+    ]
+   },
+   "P5 EC key on unregistered curve first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": "Python-urllib/3.13"
+     }
+    ]
+   }
+  },
+  "version": "2.15.0"
+ },
+ {
+  "library": "google-auth (id_token.verify_token)",
+  "steps": {
+   "P1 only k1": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P2 AKP (ML-DSA-44) key first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P3 unregistered kty first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P4 RSA key with unknown alg first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P5 EC key on unregistered curve first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   }
+  },
+  "version": "2.63.7"
+ },
+ {
+  "library": "jose (createRemoteJWKSet)",
+  "steps": {
+   "P1 only k1": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "application/json, application/jwk-set+json",
+      "user_agent": "jose/v6.3.1"
+     }
+    ]
+   },
+   "P2 AKP (ML-DSA-44) key first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "application/json, application/jwk-set+json",
+      "user_agent": "jose/v6.3.1"
+     }
+    ]
+   },
+   "P3 unregistered kty first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "application/json, application/jwk-set+json",
+      "user_agent": "jose/v6.3.1"
+     }
+    ]
+   },
+   "P4 RSA key with unknown alg first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "application/json, application/jwk-set+json",
+      "user_agent": "jose/v6.3.1"
+     }
+    ]
+   },
+   "P5 EC key on unregistered curve first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "application/json, application/jwk-set+json",
+      "user_agent": "jose/v6.3.1"
+     }
+    ]
+   }
+  },
+  "version": "6.3.1"
+ },
+ {
+  "library": "jwks-rsa",
+  "steps": {
+   "P1 only k1": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P2 AKP (ML-DSA-44) key first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P3 unregistered kty first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P4 RSA key with unknown alg first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P5 EC key on unregistered curve first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   }
+  },
+  "version": "4.1.0"
+ },
+ {
+  "library": "aws-jwt-verify (JwtVerifier)",
+  "steps": {
+   "P1 only k1": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P2 AKP (ML-DSA-44) key first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P3 unregistered kty first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P4 RSA key with unknown alg first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   },
+   "P5 EC key on unregistered curve first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": null,
+      "user_agent": null
+     }
+    ]
+   }
+  },
+  "version": "5.2.1"
+ },
+ {
+  "library": "cryptojwt (KeyJar)",
+  "steps": {
+   "P1 only k1": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P2 AKP (ML-DSA-44) key first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P3 unregistered kty first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P4 RSA key with unknown alg first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   },
+   "P5 EC key on unregistered curve first": {
+    "accepted": true,
+    "error": null,
+    "fetches": 1,
+    "requests": [
+     {
+      "accept": "*/*",
+      "user_agent": "python-requests/2.34.2"
+     }
+    ]
+   }
+  },
+  "version": "1.11.0"
+ }
+]
