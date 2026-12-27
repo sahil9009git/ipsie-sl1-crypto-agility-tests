@@ -98,3 +98,28 @@ def unregistered_kty_key(kid: str) -> PublishedOnlyKey:
     jwk = {"kty": "urn:example:future-kty", "alg": "urn:example:future-alg",
            "use": "sig", "pub": "AAECAwQFBgcICQoLDA0ODw"}
     return PublishedOnlyKey(kid=kid, alg=jwk["alg"], jwk=jwk)
+
+
+def malformed_keys(kid: str) -> list[tuple[str, PublishedOnlyKey]]:
+    """Keys of a registered kty that no RP can use, each with one defect, as
+    (description, key) pairs. RFC 7517, Section 5 says to ignore a key that
+    is missing required members or has values out of the supported ranges;
+    draft-campbell-accept-jwks-00, Section 4, item 3 lists the same defects
+    plus wrong JSON types, bad base64url and failed public key validation."""
+    mldsa = ml_dsa_44_key(kid).jwk
+    p256 = generate("ES256", kid).public_jwk()
+
+    def without(jwk: dict[str, Any], member: str) -> dict[str, Any]:
+        return {name: value for name, value in jwk.items() if name != member}
+
+    defects = [
+        ("ML-DSA-44 key without alg", "ML-DSA-44", without(mldsa, "alg")),
+        ("ML-DSA-44 key with a pub of the wrong length", "ML-DSA-44", {**mldsa, "pub": mldsa["pub"][:400]}),
+        ("P-256 key without y", "ES256", without(p256, "y")),
+        ("P-256 key whose x is a JSON number", "ES256", {**p256, "x": 12345}),
+        ("P-256 key whose x is not base64url", "ES256", {**p256, "x": "!" + p256["x"][1:]}),
+        # x = y = 1 is not a point on P-256.
+        ("P-256 key whose point is not on the curve", "ES256",
+         {**p256, "x": "A" * 42 + "E", "y": "A" * 42 + "E"}),
+    ]
+    return [(label, PublishedOnlyKey(kid=kid, alg=alg, jwk=jwk)) for label, alg, jwk in defects]

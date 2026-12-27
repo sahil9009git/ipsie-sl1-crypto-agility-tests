@@ -5,6 +5,7 @@ reference implementation.
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
 import jwt
@@ -28,6 +29,39 @@ class RejectsWholeSetRP(ReferenceRP):
         keys = super().parse_keys(jwks)
         listed = [jwk for jwk in (jwks or {}).get("keys", []) if "kid" in jwk]
         return keys if len(keys) == len(listed) else {}
+
+
+class RejectsMalformedSetRP(ReferenceRP):
+    """Meets requirement 1 but not RFC 7517, Section 5: skips a key whose
+    kty, crv or alg it does not recognize, but rejects the whole JWK Set when
+    a key it does recognize is malformed. It passes check_t1_unknown_key_type
+    and fails check_t1_malformed_key. In a December 2026 run of current
+    releases, go-oidc, jwcrypto, Nimbus JOSE+JWT and Microsoft.IdentityModel
+    each behaved this way for at least one of the defects tested."""
+
+    ML_DSA_PUBLIC_KEY_BYTES = {"ML-DSA-44": 1312, "ML-DSA-65": 1952, "ML-DSA-87": 2592}  # FIPS 204
+    CURVES = ("P-256", "P-384", "P-521", "Ed25519")
+
+    def is_malformed(self, jwk: dict[str, Any]) -> bool:
+        kty, alg = jwk.get("kty"), jwk.get("alg")
+        if kty == "AKP":
+            if alg is None:
+                return True  # RFC 9964 requires alg on an AKP key
+            size = self.ML_DSA_PUBLIC_KEY_BYTES.get(alg)
+            pub = jwk.get("pub", "")
+            return size is not None and len(base64.urlsafe_b64decode(pub + "=" * (-len(pub) % 4))) != size
+        if kty not in ("EC", "RSA", "OKP") or jwk.get("crv", "P-256") not in self.CURVES:
+            return False
+        try:
+            jwt.PyJWK({name: value for name, value in jwk.items() if name != "alg"})
+        except Exception:
+            return True
+        return False
+
+    def parse_keys(self, jwks: Any):
+        if any(self.is_malformed(jwk) for jwk in (jwks or {}).get("keys", [])):
+            return {}
+        return super().parse_keys(jwks)
 
 
 class NoSignatureCheckRP(ReferenceRP):
