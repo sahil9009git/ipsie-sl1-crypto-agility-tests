@@ -22,7 +22,8 @@ from typing import Any, Callable
 import jwt
 
 from .clock import FakeClock
-from .keys import SigningKey, generate, malformed_keys, ml_dsa_44_key, unregistered_kty_key
+from .keys import (SigningKey, generate, malformed_keys, ml_dsa_44_key, unregistered_alg_key,
+                   unregistered_crv_key, unregistered_kty_key)
 from .mock_op import MockOP
 from .reference_rp import MAX_CACHE_SECONDS, MIN_REFETCH_SECONDS, ReferenceRP
 from .token_types import ID_TOKEN, TokenType
@@ -130,7 +131,13 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
     1.3  key with an unregistered kty listed first: accepted
     1.4  as 1.2, but the token is signed by a key the OP never published:
          rejected. This shows the RP still checks signatures against the
-         JWK Set; an RP that does not cannot fail 1.2 or 1.3.
+         JWK Set; an RP that does not cannot fail 1.2, 1.3, 1.5 or 1.6.
+    1.5  P-256 key with an unregistered alg listed first: accepted
+    1.6  EC key on an unregistered crv listed first: accepted
+
+    1.5 and 1.6 cover the rest of requirement 1 (an unrecognized crv or alg,
+    not only kty). They run after 1.4 so that the numbering of the earlier
+    steps stays as it was.
 
     token_type selects the token the RP validates: an ID Token (default),
     a back-channel logout token or an RFC 9068 JWT access token."""
@@ -140,6 +147,8 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
     rogue = generate("ES256", "t1-rogue")  # never published
     mldsa = ml_dsa_44_key("t1-ml-dsa-44")
     future = unregistered_kty_key("t1-future")
+    future_alg = unregistered_alg_key("t1-future-alg")
+    future_crv = unregistered_crv_key("t1-future-crv")
 
     accepted_with = _t1_accepts(result, make_rp, key, token_type, [
         ("1.1", "JWK Set with the ES256 key only", []),
@@ -157,6 +166,11 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
                     "not meaningful, since it already rejected the JWK Set in 1.2")
     else:
         result.ok(f"1.4 RP rejected {_a_word(t)} signed by an unpublished key ({forged.reason})")
+
+    _t1_accepts(result, make_rp, key, token_type, [
+        ("1.5", f"P-256 key with alg {future_alg.jwk['alg']} listed before the ES256 key", [future_alg]),
+        ("1.6", f"EC key with crv {future_crv.jwk['crv']} listed before the ES256 key", [future_crv]),
+    ])
     return result
 
 
