@@ -19,6 +19,8 @@ token_types = pytest.mark.parametrize("token_type", TOKEN_TYPES.values(), ids=TO
 def test_reference_rp_passes(token_type):
     result = check_t1_unknown_key_type(ReferenceRP, token_type=token_type)
     assert result.passed, result.report()
+    steps = [line.split()[1] for line in result.steps if line[:4] in ("PASS", "FAIL")]
+    assert steps == ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6"], result.report()
 
 
 @token_types
@@ -26,6 +28,8 @@ def test_detects_rp_that_rejects_the_whole_set(token_type):
     result = check_t1_unknown_key_type(RejectsWholeSetRP, token_type=token_type)
     assert not result.passed, result.report()
     assert any(s.startswith("FAIL  1.3") for s in result.steps), result.report()
+    assert any(s.startswith("FAIL  1.5") for s in result.steps), result.report()
+    assert any(s.startswith("FAIL  1.6") for s in result.steps), result.report()
     assert any(s.startswith("PASS  1.1") for s in result.steps), result.report()
 
 
@@ -51,3 +55,19 @@ def test_ml_dsa_44_vector_is_an_rfc_9964_public_key():
     assert len(pub) == 1312  # ML-DSA-44 public key size (FIPS 204)
     mldsa = pytest.importorskip("cryptography.hazmat.primitives.asymmetric.mldsa")
     mldsa.MLDSA44PublicKey.from_public_bytes(pub)
+
+
+def test_unknown_alg_and_crv_keys_differ_from_a_known_key_in_one_member():
+    """1.5 changes only alg on a valid P-256 key, and 1.6 only crv (no alg),
+    so each step tests one unrecognized value."""
+    import jwt
+    from harness.keys import unregistered_alg_key, unregistered_crv_key
+
+    alg_key = unregistered_alg_key("k").public_jwk()
+    jwt.PyJWK({name: value for name, value in alg_key.items() if name != "alg"})  # valid without the alg
+    with pytest.raises(Exception):
+        jwt.PyJWK(alg_key)
+    crv_key = unregistered_crv_key("k").public_jwk()
+    assert "alg" not in crv_key and crv_key["kty"] == "EC"
+    with pytest.raises(Exception):
+        jwt.PyJWK(crv_key)

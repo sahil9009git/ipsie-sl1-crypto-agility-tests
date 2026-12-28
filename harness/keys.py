@@ -123,3 +123,22 @@ def malformed_keys(kid: str) -> list[tuple[str, PublishedOnlyKey]]:
          {**p256, "x": "A" * 42 + "E", "y": "A" * 42 + "E"}),
     ]
     return [(label, PublishedOnlyKey(kid=kid, alg=alg, jwk=jwk)) for label, alg, jwk in defects]
+
+
+def unregistered_alg_key(kid: str) -> PublishedOnlyKey:
+    """A valid P-256 public key whose alg is not in the IANA JSON Web
+    Signature and Encryption Algorithms registry. Its kty and crv are known,
+    so only the alg is new to the RP."""
+    jwk = {name: value for name, value in generate("ES256", kid).public_jwk().items()
+           if name not in ("kid", "alg")}
+    jwk["alg"] = "urn:example:future-alg"
+    return PublishedOnlyKey(kid=kid, alg=jwk["alg"], jwk=jwk)
+
+
+def unregistered_crv_key(kid: str) -> PublishedOnlyKey:
+    """An EC key on a curve that is not in the IANA JSON Web Key Elliptic
+    Curve registry, with no alg, so only the crv is new to the RP."""
+    jwk = {"kty": "EC", "crv": "urn:example:future-crv", "use": "sig",
+           "x": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+           "y": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8"}
+    return PublishedOnlyKey(kid=kid, alg="", jwk=jwk)
