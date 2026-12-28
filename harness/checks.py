@@ -22,7 +22,7 @@ from typing import Any, Callable
 import jwt
 
 from .clock import FakeClock
-from .keys import SigningKey, generate, ml_dsa_44_key, unregistered_kty_key
+from .keys import SigningKey, generate, malformed_keys, ml_dsa_44_key, unregistered_kty_key
 from .mock_op import MockOP
 from .reference_rp import MAX_CACHE_SECONDS, MIN_REFETCH_SECONDS, ReferenceRP
 from .token_types import ID_TOKEN, TokenType
@@ -103,6 +103,22 @@ def _t1_login(make_rp: RPFactory, leading: list, key: SigningKey,
         op.stop()
 
 
+def _t1_accepts(result: CheckResult, make_rp: RPFactory, key: SigningKey, token_type: TokenType,
+                steps: list[tuple[str, str, list]]) -> dict[str, bool]:
+    """Run each (step, label, leading keys) as a login that must be
+    accepted, record it on result, and return which steps were."""
+    t = token_type.label
+    accepted_with: dict[str, bool] = {}
+    for step, label, leading in steps:
+        outcome = _t1_login(make_rp, leading, key, key, token_type)
+        accepted_with[step] = outcome.accepted
+        if outcome.accepted:
+            result.ok(f"{step} {label}: RP accepted the ES256 {t} ({outcome.reason})")
+        else:
+            result.fail(f"{step} {label}: RP rejected the ES256 {t} ({outcome.reason})")
+    return accepted_with
+
+
 def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
                               token_type: TokenType = ID_TOKEN) -> CheckResult:
     """A JWK Set that lists a key the RP cannot use, before the key that
@@ -125,18 +141,11 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
     mldsa = ml_dsa_44_key("t1-ml-dsa-44")
     future = unregistered_kty_key("t1-future")
 
-    accepted_with: dict[str, bool] = {}
-    for step, label, leading in [
+    accepted_with = _t1_accepts(result, make_rp, key, token_type, [
         ("1.1", "JWK Set with the ES256 key only", []),
         ("1.2", "ML-DSA-44 key (kty AKP) listed before the ES256 key", [mldsa]),
         ("1.3", f"key with kty {future.jwk['kty']} listed before the ES256 key", [future]),
-    ]:
-        outcome = _t1_login(make_rp, leading, key, key, token_type)
-        accepted_with[step] = outcome.accepted
-        if outcome.accepted:
-            result.ok(f"{step} {label}: RP accepted the ES256 {t} ({outcome.reason})")
-        else:
-            result.fail(f"{step} {label}: RP rejected the ES256 {t} ({outcome.reason})")
+    ])
 
     forged = _t1_login(make_rp, [mldsa], key, rogue, token_type)
     if forged.accepted:
@@ -148,6 +157,46 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
                     "not meaningful, since it already rejected the JWK Set in 1.2")
     else:
         result.ok(f"1.4 RP rejected {_a_word(t)} signed by an unpublished key ({forged.reason})")
+    return result
+
+
+def check_t1_malformed_key(make_rp: RPFactory = ReferenceRP,
+                           token_type: TokenType = ID_TOKEN) -> CheckResult:
+    """A malformed key listed before the key that signed the token must not
+    stop the RP from using that key. Requirement 1 covers only a kty, crv or
+    alg the RP does not recognize, so this is a separate check and does not
+    change the verdict of check_t1_unknown_key_type. An RP should pass both
+    before it sends the signal in draft-campbell-accept-jwks, whose Section 4
+    makes skipping malformed keys a MUST (a SHOULD in RFC 7517, Section 5).
+
+    M.1         ES256 key only: accepted (baseline)
+    M.2 to M.7  one key from malformed_keys listed first: accepted
+    M.8         as M.2, but the token is signed by a key the OP never
+                published: rejected, so the RP does check signatures
+
+    token_type is as in check_t1_unknown_key_type."""
+    t = token_type.label
+    result = CheckResult(f"T1 malformed key{_on(token_type)} (RFC 7517 Section 5)")
+    key = generate("ES256", "t1-es256")
+    rogue = generate("ES256", "t1-rogue")  # never published
+    malformed = malformed_keys("t1-malformed")
+
+    accepted_with = _t1_accepts(result, make_rp, key, token_type, [
+        ("M.1", "JWK Set with the ES256 key only", []),
+        *((f"M.{number}", f"{label}, listed before the ES256 key", [bad])
+          for number, (label, bad) in enumerate(malformed, start=2)),
+    ])
+
+    forged = _t1_login(make_rp, [malformed[0][1]], key, rogue, token_type)
+    if forged.accepted:
+        result.fail(f"M.8 RP accepted {_a_word(t)} naming the ES256 key but signed by an unpublished key: "
+                    f"it does not check {t} signatures against the JWK Set, so M.2 to M.7 "
+                    "say nothing about its key handling")
+    elif not accepted_with["M.2"]:
+        result.note(f"M.8 RP rejected {_a_word(t)} signed by an unpublished key ({forged.reason}); "
+                    "not meaningful, since it already rejected the JWK Set in M.2")
+    else:
+        result.ok(f"M.8 RP rejected {_a_word(t)} signed by an unpublished key ({forged.reason})")
     return result
 
 

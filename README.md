@@ -5,6 +5,7 @@ Draft conformance tests for the crypto agility requirements proposed for the IPS
 | Test | Requirement | What it checks | Owner | Status |
 |---|---|---|---|---|
 | T1 Unknown key type | 1 | A JWK Set lists an RFC 9964 ML-DSA-44 key (kty AKP) before an ES256 key; the RP still accepts an ES256-signed token (ID Token, logout token or JWT access token) | Tejaswi Naidu | Implemented |
+| T1 Malformed key | RFC 7517 Section 5 | As T1, but the key listed first is malformed (a missing member, a wrong length or type, a point off the curve) | Tejaswi Naidu | Implemented |
 | T2 Cache bound | 2 | Once a withdrawn key's maximum cache period has passed, the RP rejects a token (ID Token, logout token or JWT access token) signed with it | Sahil Arora | Implemented |
 | T3 Re-fetch on unknown kid | 3 | The RP re-fetches the JWK Set for a newly published kid and accepts the token (ID Token, logout token or JWT access token), follows a moved `jwks_uri` through the metadata, and rate-limits both | Sahil Arora | Implemented |
 | T4 Algorithm change | 4 | Changing the RP's ID Token signing algorithm by configuration or RFC 7592 makes the OP sign the next ID Token with it | Sahil Arora | Implemented |
@@ -23,6 +24,8 @@ Each check runs against a reference implementation, which must pass, and against
 ## What the tests do
 
 **T1, unknown key type.** Each step runs on a fresh mock OP and RP. The OP publishes an ES256 key alone (1.1), after an RFC 9964 ML-DSA-44 key with kty `AKP` (1.2), and after a key whose kty is not registered at all (1.3), and the RP must accept an ES256 ID Token in every case. Step 1.3 keeps the test from depending on the RP's view of AKP in particular. In 1.4 the JWK Set is the one from 1.2 but the token is signed by a key the OP never published, and the RP must reject it. That shows the RP still checks signatures against the JWK Set: an RP that skips ID Token signature checks (OpenID Connect Core, Section 3.1.3.7, step 6) cannot fail 1.2 or 1.3, so T1 says nothing about it. If the RP rejected the set in 1.2, its rejection in 1.4 is reported as not meaningful.
+
+**T1, malformed key.** A second check, `check_t1_malformed_key`, lists one malformed key ahead of the ES256 key: an ML-DSA-44 key without `alg` (M.2) or with a `pub` of the wrong length (M.3), and a P-256 key without `y` (M.4), with a number for `x` (M.5), with an `x` that is not base64url (M.6), or with a point that is not on the curve (M.7). The RP must still accept the ES256 token each time. M.1 is the baseline and M.8 is the signature check, as in 1.1 and 1.4. Requirement 1 covers only a kty, crv or alg the RP does not recognize, so this check is separate and does not change an RP's result for requirement 1. RFC 7517, Section 5 says an RP SHOULD ignore such keys, and draft-campbell-accept-jwks-00, Section 4 makes it a MUST for a consumer that sends `Accept: application/jwks+json`, so an RP should pass both T1 checks before it sends that signal.
 
 **T2, cache bound.** The mock OP publishes two keys and the RP validates a token, so it has the JWK Set cached. The OP then withdraws one key, and the test moves the shared clock 24 hours and one second forward. The RP must now reject a token signed with the withdrawn key, and still accept one signed with the key that remains. The test runs twice: once with `Cache-Control: max-age=604800` (seven days), and once with no cache headers at all, so an RP fails if it trusts a long max-age or assigns its own heuristic lifetime. Before withdrawing the key, each run checks that the RP rejects a token naming a published kid but signed by a key the OP never published; an RP that accepts it does not check signatures against the JWK Set, so its handling of the withdrawn key would say nothing about its cache, and the test fails it at that step instead.
 
@@ -49,7 +52,7 @@ The reference RP also refuses a token of one type presented as another (an ID To
 - `harness/mock_op.py`: a mock OP over HTTP on localhost: discovery, a JWK Set whose `Cache-Control` and location the test sets, an RFC 7592 client configuration endpoint, and a log of JWK Set and metadata fetches.
 - `harness/reference_rp.py`: an RP that follows the proposed requirements, built on PyJWT.
 - `harness/token_types.py`: the token types T1, T2, T3 and T5 run on: claims, `typ` header, audience and type-specific claim checks.
-- `harness/keys.py`: signing keys for the mock OP, and published-only keys for T1 (the ML-DSA-44 public key is in `harness/vectors/`).
+- `harness/keys.py`: signing keys for the mock OP, and published-only and malformed keys for T1 (the ML-DSA-44 public key is in `harness/vectors/`).
 - `harness/controls.py`: non-conforming RPs and OPs, each breaking one requirement.
 - `harness/checks.py`: the T1 to T5 checks, each returning a step-by-step result.
 - `harness/clock.py`: the clock the tests advance instead of waiting.
