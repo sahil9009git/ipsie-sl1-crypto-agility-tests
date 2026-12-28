@@ -22,8 +22,8 @@ from typing import Any, Callable
 import jwt
 
 from .clock import FakeClock
-from .keys import (SigningKey, generate, malformed_keys, ml_dsa_44_key, unregistered_alg_key,
-                   unregistered_crv_key, unregistered_kty_key)
+from .keys import (PublishedOnlyKey, SigningKey, generate, malformed_keys, ml_dsa_44_key,
+                   unregistered_alg_key, unregistered_crv_key, unregistered_kty_key)
 from .mock_op import MockOP
 from .reference_rp import MAX_CACHE_SECONDS, MIN_REFETCH_SECONDS, ReferenceRP
 from .token_types import ID_TOKEN, TokenType
@@ -133,7 +133,10 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
          rejected. This shows the RP still checks signatures against the
          JWK Set; an RP that does not cannot fail 1.2, 1.3, 1.5 or 1.6.
     1.5  P-256 key with an unregistered alg listed first: accepted
-    1.6  EC key on an unregistered crv listed first: accepted
+    1.6  EC key on an unregistered crv, without alg, listed first: accepted.
+         If the RP rejects it, the same key is tried with crv P-256. An RP
+         that rejects that too may object to the missing alg (optional in
+         RFC 7517, Section 4.4), and a note in the report says so.
 
     1.5 and 1.6 cover the rest of requirement 1 (an unrecognized crv or alg,
     not only kty). They run after 1.4 so that the numbering of the earlier
@@ -159,18 +162,24 @@ def check_t1_unknown_key_type(make_rp: RPFactory = ReferenceRP,
     forged = _t1_login(make_rp, [mldsa], key, rogue, token_type)
     if forged.accepted:
         result.fail(f"1.4 RP accepted {_a_word(t)} naming the ES256 key but signed by an unpublished key: "
-                    f"it does not check {t} signatures against the JWK Set, so 1.2 and 1.3 "
-                    "say nothing about its key handling")
+                    f"it does not check {t} signatures against the JWK Set, so 1.2, 1.3, "
+                    "1.5 and 1.6 say nothing about its key handling")
     elif not accepted_with["1.2"]:
         result.note(f"1.4 RP rejected {_a_word(t)} signed by an unpublished key ({forged.reason}); "
                     "not meaningful, since it already rejected the JWK Set in 1.2")
     else:
         result.ok(f"1.4 RP rejected {_a_word(t)} signed by an unpublished key ({forged.reason})")
 
-    _t1_accepts(result, make_rp, key, token_type, [
+    accepted_with |= _t1_accepts(result, make_rp, key, token_type, [
         ("1.5", f"P-256 key with alg {future_alg.jwk['alg']} listed before the ES256 key", [future_alg]),
         ("1.6", f"EC key with crv {future_crv.jwk['crv']} listed before the ES256 key", [future_crv]),
     ])
+    if accepted_with["1.1"] and not accepted_with["1.6"]:
+        known_crv = PublishedOnlyKey(kid=future_crv.kid, alg="", jwk={**future_crv.jwk, "crv": "P-256"})
+        retry = _t1_login(make_rp, [known_crv], key, key, token_type)
+        if not retry.accepted:
+            result.note(f"1.6 RP also rejected the {t} when the same key had crv P-256 ({retry.reason}); "
+                        "the cause may be the missing alg, not the crv")
     return result
 
 
