@@ -136,9 +136,10 @@ def unregistered_alg_key(kid: str) -> PublishedOnlyKey:
 
 
 def unregistered_crv_key(kid: str) -> PublishedOnlyKey:
-    """An EC key on a curve that is not in the IANA JSON Web Key Elliptic
-    Curve registry, with no alg, so only the crv is new to the RP."""
-    jwk = {"kty": "EC", "crv": "urn:example:future-crv", "use": "sig",
-           "x": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
-           "y": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8"}
+    """A valid P-256 public key without alg, relabelled with a crv that is
+    not in the IANA JSON Web Key Elliptic Curve registry, so only the crv is
+    new to the RP."""
+    jwk = {name: value for name, value in generate("ES256", kid).public_jwk().items()
+           if name not in ("kid", "alg")}
+    jwk["crv"] = "urn:example:future-crv"
     return PublishedOnlyKey(kid=kid, alg="", jwk=jwk)
